@@ -8,23 +8,11 @@
   ],
   "scripts": {
     "dev:server": "npm run dev --workspace=@careernest/server",
-    "dev:admin": "npm run dev --workspace=@careernest/web-admin",
-    "dev:college": "npm run dev --workspace=@careernest/web-college",
-    "dev:student": "npm run dev --workspace=@careernest/web-student",
-    "dev:company": "npm run dev --workspace=@careernest/web-company",
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace=@careernest/shared && npm run build --workspace=@careernest/server",
     "type-check": "npm run type-check --workspaces --if-present",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist apps/*/build"
   },
   "devDependencies": {
     "typescript": "^5.4.0"
-  },
-  "overrides": {
-    "@remix-run/node": {
-      "undici": "^6.24.1"
-    },
-    "monaco-editor": {
-      "dompurify": "^3.3.3"
-    }
   }
 }

@@ -1,3 +1,19 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# CareerNest – Backend-only compose for DigitalOcean (Vercel + DO split)
+#
+# Use this file when the frontend portals are deployed on Vercel and only the
+# Express API + Redis need to run on the DO droplet:
+#
+#   docker compose -f docker-compose.backend.yml up -d
+#
+# What to do on the DO droplet before running:
+#   1. Copy .env to the server and fill in all required values.
+#      Set APP_URLS to your Vercel domains, e.g.:
+#        APP_URLS=https://admin.yourdomain.com,https://college.yourdomain.com,https://student.yourdomain.com,https://company.yourdomain.com
+#   2. Optionally put a separate nginx (or Caddy) in front for TLS termination,
+#      or use a DigitalOcean Load Balancer / Cloudflare for HTTPS.
+# ─────────────────────────────────────────────────────────────────────────────
+
 services:
   # ─── Redis ───
   redis:
@@ -49,111 +65,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-
-  # ─── Super Admin Portal ───
-  web-admin:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    image: careernest-web:latest
-    container_name: careernest-admin
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-      - API_URL=http://server:4000
-      - APP_BASE_PATH=/admin
-      - PORT=3000
-    working_dir: /app/apps/web-admin
-    command: ["npx", "remix-serve", "build/server/index.js"]
-    depends_on:
-      server:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - careernest-network
-
-  # ─── College / TPO Portal ───
-  web-college:
-    image: careernest-web:latest
-    container_name: careernest-college
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-      - API_URL=http://server:4000
-      - APP_BASE_PATH=/college
-      - PORT=3000
-    working_dir: /app/apps/web-college
-    command: ["npx", "remix-serve", "build/server/index.js"]
-    depends_on:
-      server:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - careernest-network
-
-  # ─── Student Portal ───
-  web-student:
-    image: careernest-web:latest
-    container_name: careernest-student
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-      - API_URL=http://server:4000
-      - APP_BASE_PATH=/student
-      - PORT=3000
-    working_dir: /app/apps/web-student
-    command: ["npx", "remix-serve", "build/server/index.js"]
-    depends_on:
-      server:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - careernest-network
-
-  # ─── Company Portal ───
-  web-company:
-    image: careernest-web:latest
-    container_name: careernest-company
-    env_file:
-      - .env
-    environment:
-      - NODE_ENV=production
-      - API_URL=http://server:4000
-      - APP_BASE_PATH=/company
-      - PORT=3000
-    working_dir: /app/apps/web-company
-    command: ["npx", "remix-serve", "build/server/index.js"]
-    depends_on:
-      server:
-        condition: service_healthy
-    restart: unless-stopped
-    networks:
-      - careernest-network
-
-  # ─── Nginx Reverse Proxy ───
-  nginx:
-    image: nginx:alpine
-    container_name: careernest-nginx
-    ports:
-      - "80:80"
-      - "3001:3001"   # admin portal direct access
-      - "3002:3002"   # college portal direct access
-      - "3003:3003"   # student portal direct access
-      - "3004:3004"   # company portal direct access
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      - web-admin
-      - web-college
-      - web-student
-      - web-company
-      - server
-    restart: unless-stopped
-    networks:
-      - careernest-network
 
 networks:
   careernest-network:
