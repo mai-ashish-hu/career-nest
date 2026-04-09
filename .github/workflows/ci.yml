@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint server
+        run: npm run lint --workspace=@careernest/server
+
+      - name: Type-check workspace
+        run: npm run type-check
+
+      - name: Run server tests
+        run: npm run test --workspace=@careernest/server
+
+      - name: Run frontend utility tests
+        run: npm run test:frontend
+
+      - name: Build workspace
+        run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
