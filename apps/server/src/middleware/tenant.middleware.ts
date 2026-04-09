@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { Query } from 'node-appwrite';
 import { databases } from '../config/appwrite';
 import { env } from '../config/env';
+import logger from '../config/logger';
+import { setSentryTenantContext } from '../sentry';
 import { AuthenticationError } from '../utils/errors';
 import { cache, tenantCacheKey, TENANT_CACHE_TTL } from '../utils/cache';
 
@@ -125,7 +127,7 @@ async function resolveTenantFromDB(userId: string, email: string, role: string):
             } catch { /* ignore */ }
         }
     } catch (err) {
-        console.error('[TenantMiddleware] Failed to resolve tenantId from DB:', err);
+        logger.error({ err, role, userId }, 'Failed to resolve tenantId from DB');
     }
     return null;
 }
@@ -197,6 +199,7 @@ export async function tenantMiddleware(req: Request, _res: Response, next: NextF
             } else {
                 req.tenantId = undefined; // global access
             }
+            setSentryTenantContext(req.tenantId);
             return next();
         }
 
@@ -204,6 +207,7 @@ export async function tenantMiddleware(req: Request, _res: Response, next: NextF
         const cached = await getCachedTenantId(req.user.$id);
         if (cached) {
             req.tenantId = cached;
+            setSentryTenantContext(req.tenantId);
             return next();
         }
 
@@ -227,12 +231,14 @@ export async function tenantMiddleware(req: Request, _res: Response, next: NextF
             // Don't block them if tenant resolution fails — the controller skips tenant checks for company users.
             if (req.user.role === 'company') {
                 req.tenantId = undefined;
+                setSentryTenantContext(req.tenantId);
                 return next();
             }
             throw new AuthenticationError('Tenant context could not be resolved for this user');
         }
 
         req.tenantId = tenantId;
+        setSentryTenantContext(req.tenantId);
         await setCachedTenantId(req.user.$id, tenantId);
 
         next();

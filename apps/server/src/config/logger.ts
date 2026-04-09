@@ -15,7 +15,11 @@ const pretty =
         : undefined;
 
 const logger = pino({
+    base: {
+        service: 'careernest-api',
+    },
     level: process.env.LOG_LEVEL || (env.NODE_ENV === 'production' ? 'info' : 'debug'),
+    timestamp: pino.stdTimeFunctions.isoTime,
     ...(pretty ? { transport: pretty } : {}),
     redact: {
         paths: [

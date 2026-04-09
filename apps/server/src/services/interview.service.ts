@@ -178,6 +178,7 @@ export class InterviewService {
     async list(tenantId: string, page: number, limit: number, filters: {
         driveId?: string;
         studentId?: string;
+        companyId?: string;
         status?: string;
         upcomingOnly?: boolean;
     } = {}) {
@@ -190,6 +191,7 @@ export class InterviewService {
 
         if (filters.driveId) queries.push(Query.equal('driveId', filters.driveId));
         if (filters.studentId) queries.push(Query.equal('studentId', filters.studentId));
+        if (filters.companyId) queries.push(Query.equal('companyId', filters.companyId));
         if (filters.status) queries.push(Query.equal('status', filters.status));
         if (filters.upcomingOnly) {
             queries.push(Query.greaterThanEqual('scheduledAt', new Date().toISOString()));
@@ -197,13 +199,47 @@ export class InterviewService {
 
         const result = await databases.listDocuments(this.databaseId, this.collectionId, queries);
 
+        // Auto-complete interviews that are past their expiry window
+        // (3 hours after scheduled end time) and still marked as scheduled/ongoing
+        const AUTO_EXPIRE_MS = 3 * 60 * 60 * 1000; // 3 hours after scheduled end
+        const now = Date.now();
+        const autoCompletePromises: Promise<void>[] = [];
+
+        for (const doc of result.documents) {
+            if (doc.status !== 'scheduled' && doc.status !== 'ongoing') continue;
+
+            const scheduledAt = new Date(doc.scheduledAt as string).getTime();
+            if (Number.isNaN(scheduledAt)) continue;
+
+            const durationMs = (Number(doc.durationMinutes) || 60) * 60 * 1000;
+            const expiryTime = scheduledAt + durationMs + AUTO_EXPIRE_MS;
+
+            if (now > expiryTime) {
+                // Mark as completed in DB (fire-and-forget, update local doc immediately)
+                doc.status = 'completed';
+                autoCompletePromises.push(
+                    databases.updateDocument(
+                        this.databaseId,
+                        this.collectionId,
+                        doc.$id,
+                        { status: 'completed', endedAt: new Date(expiryTime).toISOString() },
+                    ).then(() => {}).catch(() => {}),
+                );
+            }
+        }
+
+        // Don't block the response — let DB updates happen in the background
+        if (autoCompletePromises.length > 0) {
+            Promise.all(autoCompletePromises).catch(() => {});
+        }
+
         return {
             interviews: result.documents,
             total: result.total,
         };
     }
 
-    async getById(interviewId: string, tenantId?: string) {
+    async getById(interviewId: string, tenantId?: string, requesterRole?: string, companyId?: string) {
         try {
             const interview = await databases.getDocument(
                 this.databaseId,
@@ -215,8 +251,14 @@ export class InterviewService {
                 throw new NotFoundError('Interview');
             }
 
+            // Company users can only access interviews for their own company
+            if (requesterRole === 'company' && companyId && interview.companyId !== companyId) {
+                throw new NotFoundError('Interview');
+            }
+
             return interview;
-        } catch {
+        } catch (err) {
+            if (err instanceof NotFoundError) throw err;
             throw new NotFoundError('Interview');
         }
     }
@@ -284,7 +326,7 @@ export class InterviewService {
     }
 
     /** Get room details for joining a video interview (validates access) */
-    async getRoomDetails(roomId: string, tenantId: string, userId: string, userRole: string) {
+    async getRoomDetails(roomId: string, tenantId: string, userId: string, userRole: string, companyId?: string) {
         const interviews = await databases.listDocuments(this.databaseId, this.collectionId, [
             Query.equal('tenantId', tenantId),
             Query.equal('roomId', roomId),
@@ -299,13 +341,38 @@ export class InterviewService {
 
         // Verify access:
         // - Student can only join their own interview
-        // - TPO/company can join any interview in their tenant
+        // - Company can only join interviews for their own company
+        // - TPO/TPO_ASSISTANT can join any interview in their tenant
         if (userRole === 'student' && interview.studentId !== userId) {
             throw new ForbiddenError('You are not a participant in this interview');
         }
 
+        if (userRole === 'company' && companyId && interview.companyId !== companyId) {
+            throw new ForbiddenError('You are not authorized to access this interview');
+        }
+
         if (interview.status === 'cancelled') {
             throw new ConflictError('This interview has been cancelled');
+        }
+
+        // Auto-complete if 3 hours past the scheduled end time
+        const AUTO_EXPIRE_MS = 3 * 60 * 60 * 1000;
+        const scheduledAt = new Date(interview.scheduledAt as string).getTime();
+        const durationMs = (Number(interview.durationMinutes) || 60) * 60 * 1000;
+        if (
+            (interview.status === 'scheduled' || interview.status === 'ongoing') &&
+            Date.now() > scheduledAt + durationMs + AUTO_EXPIRE_MS
+        ) {
+            // Update DB in the background
+            databases.updateDocument(this.databaseId, this.collectionId, interview.$id, {
+                status: 'completed',
+                endedAt: new Date(scheduledAt + durationMs + AUTO_EXPIRE_MS).toISOString(),
+            }).catch(() => {});
+            interview.status = 'completed';
+        }
+
+        if (interview.status === 'completed') {
+            throw new ConflictError('This interview has already ended');
         }
 
         const sessionWindow = this.getSessionWindow(interview as Record<string, unknown>);
@@ -334,7 +401,7 @@ export class InterviewService {
      * Delegates to joinVideoSession with interviewer role.
      * Roles allowed: TPO, TPO_ASSISTANT, company.
      */
-    async startVideoSession(interviewId: string, tenantId: string, userId: string, userName: string): Promise<{
+    async startVideoSession(interviewId: string, tenantId: string, userId: string, userName: string, companyId?: string): Promise<{
         interview: Record<string, unknown>;
         agoraToken: string | null;
         agoraAppId: string;
@@ -342,7 +409,7 @@ export class InterviewService {
         sessionStatus: string;
         sessionWindow: InterviewSessionWindow;
     }> {
-        return this.joinVideoSession(interviewId, tenantId, userId, userName, 'company');
+        return this.joinVideoSession(interviewId, tenantId, userId, userName, 'company', companyId);
     }
 
     /**
@@ -350,7 +417,7 @@ export class InterviewService {
      * Returns Agora RTC credentials — all participants are publishers.
      * Students can only join their own interview.
      */
-    async joinVideoSession(interviewId: string, tenantId: string, userId: string, userName: string, userRole: string): Promise<{
+    async joinVideoSession(interviewId: string, tenantId: string, userId: string, userName: string, userRole: string, companyId?: string): Promise<{
         interview: Record<string, unknown>;
         agoraToken: string | null;
         agoraAppId: string;
@@ -381,6 +448,11 @@ export class InterviewService {
             throw new ForbiddenError('You are not a participant in this interview');
         }
 
+        // Company users can only join their own company's interviews
+        if (userRole === 'company' && companyId && interview.companyId !== companyId) {
+            throw new ForbiddenError('You are not authorized to access this interview');
+        }
+
         // Use roomId as Agora channel name (unique per interview)
         const channelName = (interview.roomId as string) || interviewId;
         const agoraToken = generateAgoraToken(channelName);
@@ -395,7 +467,7 @@ export class InterviewService {
         };
     }
 
-    async extendVideoSession(interviewId: string, tenantId: string, addedMinutes: 30 | 45 | 60, userId: string, userName: string): Promise<{
+    async extendVideoSession(interviewId: string, tenantId: string, addedMinutes: 30 | 45 | 60, userId: string, userName: string, requesterRole?: string, companyId?: string): Promise<{
         interview: Record<string, unknown>;
         sessionStatus: string;
         sessionWindow: InterviewSessionWindow;
@@ -408,6 +480,11 @@ export class InterviewService {
 
         if ((interview.status as string) === 'cancelled') {
             throw new ConflictError('This interview has been cancelled');
+        }
+
+        // Company users can only extend their own company's interviews
+        if (requesterRole === 'company' && companyId && interview.companyId !== companyId) {
+            throw new ForbiddenError('You are not authorized to modify this interview');
         }
 
         const currentWindow = this.getSessionWindow(interview);
@@ -458,7 +535,7 @@ export class InterviewService {
      * Transitions status: ongoing → completed.
      * Roles allowed: TPO, TPO_ASSISTANT, company.
      */
-    async endVideoSession(interviewId: string, tenantId: string): Promise<Record<string, unknown>> {
+    async endVideoSession(interviewId: string, tenantId: string, requesterRole?: string, companyId?: string): Promise<Record<string, unknown>> {
         const interview = await this.getInterview(interviewId, tenantId);
 
         if ((interview.format as string) !== 'video_call') {
@@ -467,6 +544,11 @@ export class InterviewService {
 
         if ((interview.status as string) === 'cancelled') {
             throw new ConflictError('This interview has been cancelled');
+        }
+
+        // Company users can only end their own company's interviews
+        if (requesterRole === 'company' && companyId && interview.companyId !== companyId) {
+            throw new ForbiddenError('You are not authorized to modify this interview');
         }
 
         const sessionWindow = this.getSessionWindow(interview);
@@ -493,6 +575,7 @@ export const interviewService = new InterviewService();
 // ─── Code execution (server-side executor) ───────────────────────────────────
 
 const EXECUTION_TIMEOUT_MS = 15_000;
+const MAX_EXECUTION_OUTPUT_BYTES = 128 * 1024;
 
 interface ExecutionResult {
     stdout: string;
@@ -580,20 +663,54 @@ async function runProcess(opts: {
     return new Promise((resolve, reject) => {
         let stdout = '';
         let stderr = '';
+        let outputLimitReached = false;
         let timedOut = false;
+
+        // Use a minimal environment — never inherit full process.env which
+        // contains secrets (DB credentials, API keys, JWT_SECRET, etc.).
+        const safeEnv = {
+            PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin',
+            HOME: opts.cwd,
+            TMPDIR: opts.cwd,
+            LANG: 'en_US.UTF-8',
+        } as unknown as NodeJS.ProcessEnv;
 
         const child = spawn(opts.command, opts.args, {
             cwd: opts.cwd,
             stdio: 'pipe',
-            env: process.env,
+            env: safeEnv,
         });
+
+        const truncateOutput = (value: string) => {
+            if (Buffer.byteLength(value) <= MAX_EXECUTION_OUTPUT_BYTES) {
+                return value;
+            }
+
+            let truncated = value;
+            while (Buffer.byteLength(truncated) > MAX_EXECUTION_OUTPUT_BYTES) {
+                truncated = truncated.slice(0, Math.max(0, truncated.length - 1024));
+            }
+            return truncated;
+        };
+
+        const enforceOutputLimit = () => {
+            if (outputLimitReached) return;
+
+            const currentSize = Buffer.byteLength(stdout) + Buffer.byteLength(stderr);
+            if (currentSize <= MAX_EXECUTION_OUTPUT_BYTES) return;
+
+            outputLimitReached = true;
+            child.kill('SIGKILL');
+        };
 
         child.stdout.on('data', (chunk) => {
             stdout += chunk.toString();
+            enforceOutputLimit();
         });
 
         child.stderr.on('data', (chunk) => {
             stderr += chunk.toString();
+            enforceOutputLimit();
         });
 
         child.on('error', (error: NodeJS.ErrnoException) => {
@@ -613,16 +730,25 @@ async function runProcess(opts: {
             clearTimeout(timeout);
             if (timedOut) {
                 resolve({
-                    stdout,
-                    stderr: `${stderr}\nExecution timed out after ${(opts.timeoutMs ?? EXECUTION_TIMEOUT_MS) / 1000}s`.trim(),
+                    stdout: truncateOutput(stdout),
+                    stderr: `${truncateOutput(stderr)}\nExecution timed out after ${(opts.timeoutMs ?? EXECUTION_TIMEOUT_MS) / 1000}s`.trim(),
                     exitCode: 124,
                 });
                 return;
             }
 
+            if (outputLimitReached) {
+                resolve({
+                    stdout: truncateOutput(stdout),
+                    stderr: `${truncateOutput(stderr)}\nExecution stopped after exceeding the output limit of ${MAX_EXECUTION_OUTPUT_BYTES / 1024}KB`.trim(),
+                    exitCode: 125,
+                });
+                return;
+            }
+
             resolve({
-                stdout,
-                stderr,
+                stdout: truncateOutput(stdout),
+                stderr: truncateOutput(stderr),
                 exitCode: typeof code === 'number' ? code : 1,
             });
         });
@@ -641,7 +767,7 @@ export async function executeCode(opts: {
     stderr: string;
     exitCode: number;
 }> {
-    if (!env.ENABLE_SERVER_CODE_EXECUTION) {
+    if (!env.ENABLE_SERVER_CODE_EXECUTION || ['production', 'staging'].includes(env.NODE_ENV)) {
         throw new ServiceUnavailableError(
             'Server-side code execution is disabled until an isolated runner is configured'
         );

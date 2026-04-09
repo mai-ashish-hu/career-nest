@@ -14,13 +14,21 @@ describe('media access utilities', () => {
     });
 
     it('normalizes Appwrite storage URLs into internal proxy paths', async () => {
-        const { normalizeStorageProxyUrl } = await loadMediaAccessModule();
+        const { extractStorageProxyTarget, normalizeStorageProxyUrl } = await loadMediaAccessModule();
 
         expect(
             normalizeStorageProxyUrl(
                 'https://cloud.appwrite.io/v1/storage/buckets/certificates/files/file-1/view?project=abc'
             )
         ).toBe('/api/v1/storage/certificates/file-1');
+        expect(
+            extractStorageProxyTarget(
+                'https://cloud.appwrite.io/v1/storage/buckets/certificates/files/file-1/view?project=abc'
+            )
+        ).toEqual({
+            bucketId: 'certificates',
+            fileId: 'file-1',
+        });
     });
 
     it('creates course video URLs with verifiable access tokens', async () => {

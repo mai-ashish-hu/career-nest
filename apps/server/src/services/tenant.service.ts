@@ -1,5 +1,6 @@
 import { databases, users as appwriteUsers, teams as appwriteTeams } from '../config/appwrite';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import { ID, Query } from 'node-appwrite';
 import { NotFoundError, ConflictError, ValidationError, ServiceUnavailableError } from '../utils/errors';
 import { CreateTenantInput, UpdateTenantInput } from '@careernest/shared';
@@ -25,7 +26,7 @@ export class TenantService {
 
     private sanitizeStudentDoc(student: any) {
         if (!student || typeof student !== 'object') return student;
-        const { password, ...rest } = student;
+        const { password: _password, ...rest } = student;
         return rest;
     }
 
@@ -377,13 +378,13 @@ export class TenantService {
                             );
                             adminDocCreated = true;
                             break;
-                        } catch (docError) {
+                        } catch {
                             // Try next payload variant
                             continue;
                         }
                     }
                     if (!adminDocCreated) {
-                        console.error(`[TenantService] All payload variants failed for admin doc ${admin.email}`);
+                        logger.error({ adminEmail: admin.email }, 'All payload variants failed for admin document');
                     }
 
                     createdAdmins.push({
@@ -393,7 +394,7 @@ export class TenantService {
                         role: admin.role,
                     });
                 } catch (error: unknown) {
-                    console.error(`Failed to create admin ${admin.email}:`, error);
+                    logger.error({ adminEmail: admin.email, err: error }, 'Failed to create admin');
                 }
             }
         }

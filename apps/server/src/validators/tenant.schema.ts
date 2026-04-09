@@ -4,7 +4,7 @@ const tenantAdminSchema = z.object({
     name: z.string().min(2, 'Admin name must be at least 2 characters').max(100),
     email: z.string().email('Invalid email address'),
     password: z.string().min(8, 'Password must be at least 8 characters').max(100),
-    role: z.enum(['tpo', 'admin'], { required_error: 'Role is required' }),
+    role: z.enum(['tpo', 'admin'], { error: 'Role is required' }),
 });
 
 export const createTenantSchema = z.object({

@@ -1,5 +1,6 @@
 import { Queue, Worker, Job } from 'bullmq';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import { isRedisAvailable } from '../config/redis';
 
 /**
@@ -45,13 +46,13 @@ async function processMemQueue(): Promise<void> {
         const job = memQueue.shift()!;
         const handler = memHandlers.get(job.name);
         if (!handler) {
-            console.error(`[JobQueue] No handler for job: ${job.name}`);
+            logger.error({ jobName: job.name }, 'No handler registered for in-memory job');
             continue;
         }
         try {
             await handler(job.data);
         } catch (err) {
-            console.error(`[JobQueue] In-memory job failed: ${job.name}`, err);
+            logger.error({ err, jobName: job.name }, 'In-memory job failed');
         }
     }
     memProcessing = false;
@@ -72,7 +73,7 @@ function getOrCreateQueue(jobName: string): Queue | null {
     });
 
     queue.on('error', (err) => {
-        console.error(`[JobQueue] Queue error (${jobName}):`, err.message);
+        logger.error({ err, jobName }, 'Job queue error');
     });
 
     queues.set(jobName, queue);
@@ -88,7 +89,7 @@ const jobQueueImpl = {
         memHandlers.set(jobName, handler);
 
         if (!isRedisAvailable()) {
-            console.log(`[JobQueue] Registered (in-memory): ${jobName}`);
+            logger.info({ jobName }, 'Registered in-memory job handler');
             return;
         }
 
@@ -104,15 +105,15 @@ const jobQueueImpl = {
         );
 
         worker.on('completed', (job) => {
-            console.log(`[JobQueue] Completed: ${jobName} (${job.id})`);
+            logger.info({ jobId: job.id, jobName }, 'Job completed');
         });
 
         worker.on('failed', (job, err) => {
-            console.error(`[JobQueue] Failed: ${jobName} (${job?.id})`, err.message);
+            logger.error({ err, jobId: job?.id, jobName }, 'Job failed');
         });
 
         workers.set(jobName, worker);
-        console.log(`[JobQueue] Registered (BullMQ): ${jobName}`);
+        logger.info({ jobName }, 'Registered BullMQ worker');
     },
 
     /**
@@ -127,13 +128,13 @@ const jobQueueImpl = {
                 await queue.add(jobName, data);
                 return;
             } catch (err) {
-                console.error(`[JobQueue] Failed to enqueue via BullMQ, falling back: ${jobName}`, err);
+                logger.error({ err, jobName }, 'Failed to enqueue via BullMQ; falling back to memory');
             }
         }
 
         memQueue.push({ name: jobName, data });
         processMemQueue().catch((err) => {
-            console.error('[JobQueue] In-memory queue error:', err);
+            logger.error({ err }, 'In-memory queue error');
         });
     },
 

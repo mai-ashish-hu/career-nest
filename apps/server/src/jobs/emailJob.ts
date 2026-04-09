@@ -1,4 +1,5 @@
 import { jobQueue } from './queue';
+import logger from '../config/logger';
 import { emailService } from '../services/email.service';
 
 interface StageUpdateEmailData {
@@ -27,5 +28,5 @@ export function registerEmailJobs(): void {
         await emailService.sendCredentialEmail(email, name, role, tempPassword);
     });
 
-    console.log('[Jobs] Email jobs registered');
+    logger.info('Email jobs registered');
 }

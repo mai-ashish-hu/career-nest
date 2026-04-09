@@ -1,15 +1,14 @@
 // Server-side (SSR/Node): use API_URL env var (can be docker-internal or public DO URL).
-// Client-side (browser): use VITE_API_URL injected at Vite build time (must be the public
-// backend URL, e.g. https://api.yourdomain.com). Falls back to '' so relative /api/v1 paths
-// work when the backend is proxied through the same origin (local dev, docker-compose).
+// Client-side (browser): always use the same-origin /api proxy route so portal
+// cookies stay httpOnly and split deployments keep working without exposing
+// bearer tokens to browser JavaScript.
 const API_BASE = (() => {
     if (typeof window === 'undefined') {
         // Node.js / Remix SSR — server-to-server call
         return `${process.env.API_URL ?? ''}/api/v1`;
     }
-    // Browser — use build-time injected public URL
-    const viteUrl = (import.meta as any).env?.VITE_API_URL ?? '';
-    return `${viteUrl}/api/v1`;
+    // Browser — go through the Remix proxy route on the same origin
+    return '/api/v1';
 })();
 
 interface FetchOptions extends RequestInit { token?: string; }
@@ -27,7 +26,10 @@ async function apiFetch<T>(endpoint: string, options: FetchOptions = {}): Promis
     const headers: Record<string, string> = { 'Content-Type': 'application/json', ...options.headers as Record<string, string> };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const url = `${API_BASE}${endpoint}`;
-    const response = await fetch(url, { ...fetchOptions, headers });
+    // In the browser, include credentials so session cookies are forwarded
+    // through the proxy. This allows API calls without explicit bearer tokens.
+    const credentials = typeof window !== 'undefined' ? 'same-origin' as const : undefined;
+    const response = await fetch(url, { ...fetchOptions, headers, credentials });
     let data: ApiResponseShape;
     try {
         data = await response.json() as ApiResponseShape;

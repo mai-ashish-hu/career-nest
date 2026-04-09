@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { databases } from '../config/appwrite';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import { ID } from 'node-appwrite';
 
 /**
@@ -17,7 +18,7 @@ export function auditLog(action: string, resourceType: string) {
             // Log audit after response is prepared (non-blocking)
             if (req.user && res.statusCode < 400) {
                 logAudit(req, action, resourceType, body).catch((err) => {
-                    console.error('Audit log failed:', err);
+                    logger.warn({ action, err, resourceType }, 'Audit log failed');
                 });
             }
             return originalJson(body);
@@ -56,13 +57,13 @@ async function logAudit(
             }
         );
     } catch (error) {
-        console.error('Failed to write audit log:', error);
+        logger.error({ action, err: error, resourceType }, 'Failed to write audit log');
     }
 }
 
 function extractResourceId(req: Request, responseBody: unknown): string {
     // Try to get ID from route params first
-    if (req.params.id) return req.params.id;
+    if (req.params.id) return req.params.id as string;
 
     // Then try from response body
     if (responseBody && typeof responseBody === 'object') {

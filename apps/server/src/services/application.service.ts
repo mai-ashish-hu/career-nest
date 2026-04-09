@@ -1,5 +1,6 @@
 import { databases } from '../config/appwrite';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import { ID, Query } from 'node-appwrite';
 import { NotFoundError, ConflictError } from '../utils/errors';
 import { ApplicationStage } from '@careernest/shared';
@@ -96,7 +97,7 @@ export class ApplicationService {
 
         // Persist optional related sections (fire-and-forget; failures don't block the application)
         this.createRelatedDocuments(application.$id, tenantId, formData).catch((err) =>
-            console.error('[ApplicationService] Failed to create related documents:', err)
+            logger.error({ applicationId: application.$id, err }, 'Failed to create related application documents')
         );
 
         return application;
@@ -118,7 +119,7 @@ export class ApplicationService {
                     technologies: proj.technologies || '',
                     projectLink: proj.projectLink || '',
                     createdAt: now,
-                })
+                } as Record<string, any>)
             );
         }
 
@@ -133,7 +134,7 @@ export class ApplicationService {
                     description: ach.description || '',
                     date: ach.date || '',
                     createdAt: now,
-                })
+                } as Record<string, any>)
             );
         }
 
@@ -150,7 +151,7 @@ export class ApplicationService {
                     startDate: exp.startDate || '',
                     endDate: exp.endDate || '',
                     createdAt: now,
-                })
+                } as Record<string, any>)
             );
         }
 
@@ -288,7 +289,7 @@ export class ApplicationService {
 
         // Queue stage-update email notification
         this.queueStageUpdateEmail(application, newStage).catch((err) =>
-            console.error('[ApplicationService] Failed to queue stage email:', err)
+            logger.error({ applicationId, err, newStage }, 'Failed to queue stage update email')
         );
 
         return updated;
@@ -320,7 +321,7 @@ export class ApplicationService {
                 });
             }
         } catch (err) {
-            console.error('[ApplicationService] Could not resolve email data:', err);
+            logger.error({ applicationId: application.$id, err, newStage }, 'Could not resolve stage update email data');
         }
     }
 
@@ -362,7 +363,7 @@ export class ApplicationService {
                 );
             }
         } catch (error) {
-            console.error('Failed to create placement record:', error);
+            logger.error({ applicationId: application.$id, err: error }, 'Failed to create placement record');
         }
     }
 }

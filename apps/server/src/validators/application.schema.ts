@@ -5,7 +5,7 @@ export const createApplicationSchema = z.object({
     driveId: z.string().min(1, 'Drive ID is required'),
     phoneNumber: z.string().min(10, 'Enter a valid phone number').max(15),
     currentCity: z.string().min(1, 'City is required').max(100),
-    degree: z.enum(DEGREE_OPTIONS, { errorMap: () => ({ message: 'Select a valid degree' }) }),
+    degree: z.enum(DEGREE_OPTIONS, { error: 'Select a valid degree' }),
     branch: z.string().min(1, 'Branch is required').max(100),
     academicYear: z.number().int().min(1).max(5, 'Select a valid year'),
     graduationYear: z.number().int().min(2020).max(2035, 'Enter a valid graduation year'),
@@ -15,7 +15,7 @@ export const createApplicationSchema = z.object({
     skills: z.array(z.string().max(2048)).optional(),
     coverLetter: z.string().max(4096).optional(),
     resumeFileId: z.string().max(64).optional(),
-    agreedToTerms: z.literal(true, { errorMap: () => ({ message: 'You must agree to the terms to submit' }) }),
+    agreedToTerms: z.literal(true, { error: 'You must agree to the terms to submit' }),
     projects: z.array(z.object({
         title: z.string().min(1).max(200),
         description: z.string().max(2000).optional().default(''),

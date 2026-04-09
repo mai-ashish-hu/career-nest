@@ -1,6 +1,5 @@
 import { ID, Query } from 'node-appwrite';
 import { stat, unlink } from 'node:fs/promises';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { InputFile } = require('node-appwrite/file');
 import { databases, storage } from '../config/appwrite';
 import { env } from '../config/env';

@@ -48,4 +48,4 @@ ENV PORT=4000
 
 EXPOSE 4000
 
-CMD ["node", "apps/server/dist/apps/server/src/index.js"]
+CMD ["node", "--enable-source-maps", "apps/server/dist/apps/server/src/index.js"]

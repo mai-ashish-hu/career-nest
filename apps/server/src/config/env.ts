@@ -123,6 +123,25 @@ export const env = {
     REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
     REDIS_KEY_PREFIX: process.env.REDIS_KEY_PREFIX || 'cn:',
 
+    // Monitoring / operations
+    MONITORING_TOKEN: process.env.MONITORING_TOKEN || '',
+    SENTRY_DSN: process.env.SENTRY_DSN || '',
+    SENTRY_RELEASE: process.env.SENTRY_RELEASE || '',
+    ORPHANED_FILE_CLEANUP_ENABLED:
+        process.env.ORPHANED_FILE_CLEANUP_ENABLED !== 'false',
+    ORPHANED_FILE_GRACE_HOURS: parseInt(
+        process.env.ORPHANED_FILE_GRACE_HOURS || '24',
+        10,
+    ),
+    ORPHANED_FILE_CLEANUP_INTERVAL_MS: parseInt(
+        process.env.ORPHANED_FILE_CLEANUP_INTERVAL_MS || String(24 * 60 * 60 * 1000),
+        10,
+    ),
+    ORPHANED_FILE_CLEANUP_BATCH_SIZE: parseInt(
+        process.env.ORPHANED_FILE_CLEANUP_BATCH_SIZE || '100',
+        10,
+    ),
+
     // Affiliate
     UDEMY_AFFILIATE_ID: process.env.UDEMY_AFFILIATE_ID || '',
 
@@ -153,4 +172,11 @@ if (['production', 'staging'].includes(env.NODE_ENV)) {
     requiredEnv('APPWRITE_API_KEY', env.APPWRITE_API_KEY);
     requiredEnv('JWT_SECRET', env.JWT_SECRET);
     requiredEnv('SESSION_SECRET', env.SESSION_SECRET);
+
+    if (env.ENABLE_SERVER_CODE_EXECUTION) {
+        throw new Error(
+            'ENABLE_SERVER_CODE_EXECUTION must remain disabled in production/staging. ' +
+            'Use an isolated execution service instead of the main API process.'
+        );
+    }
 }

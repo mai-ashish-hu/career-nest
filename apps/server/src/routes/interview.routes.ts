@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { interviewController } from '../controllers/interview.controller';
 import { authMiddleware } from '../middleware/auth.middleware';
 import { tenantMiddleware } from '../middleware/tenant.middleware';
-import { requireTPOOrAssistant, requireAuthenticated, requireTPOOrCompany } from '../middleware/role.middleware';
+import { requireAuthenticated, requireTPOOrCompany } from '../middleware/role.middleware';
 import { requireTenantMatch } from '../middleware/permission.middleware';
 import { validate } from '../middleware/validate.middleware';
 import { auditLog } from '../middleware/audit.middleware';
@@ -14,10 +14,13 @@ router.use(authMiddleware, tenantMiddleware, requireTenantMatch);
 
 // ── Static-prefix routes first (before /:id to avoid conflicts) ─────────────
 
-// Execute a code snippet via the internal backend executor (any authenticated tenant user)
+// Execute a code snippet via the internal backend executor
+// Restricted to TPO/company — students use Judge0 (external runner).
+// WARNING: Do NOT enable ENABLE_SERVER_CODE_EXECUTION on the main API host
+// without a proper sandbox/container boundary.
 router.post(
     '/execute-code',
-    requireAuthenticated,
+    requireTPOOrCompany,
     validate(executeCodeSchema),
     interviewController.executeCode
 );

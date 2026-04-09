@@ -31,7 +31,7 @@ export class AdminController {
 
     async updateUserStatus(req: Request, res: Response, next: NextFunction) {
         try {
-            const user = await adminService.updateUserStatus(req.params.id, req.body.status);
+            const user = await adminService.updateUserStatus(req.params.id as string, req.body.status);
             sendSuccess(res, user);
         } catch (error) {
             next(error);
@@ -55,7 +55,7 @@ export class AdminController {
 
     async updateCompanyStatus(req: Request, res: Response, next: NextFunction) {
         try {
-            const company = await adminService.updateCompanyStatus(req.params.id, req.body.status);
+            const company = await adminService.updateCompanyStatus(req.params.id as string, req.body.status);
             sendSuccess(res, company);
         } catch (error) {
             next(error);
@@ -103,7 +103,7 @@ export class AdminController {
 
     async getUserById(req: Request, res: Response, next: NextFunction) {
         try {
-            const user = await adminService.getUserById(req.params.id);
+            const user = await adminService.getUserById(req.params.id as string);
             sendSuccess(res, user);
         } catch (error) {
             next(error);

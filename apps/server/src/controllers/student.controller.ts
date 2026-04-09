@@ -30,7 +30,7 @@ export class StudentController {
 
     async getById(req: Request, res: Response, next: NextFunction) {
         try {
-            const student = await studentService.getById(req.params.id, req.tenantId);
+            const student = await studentService.getById(req.params.id as string, req.tenantId);
             sendSuccess(res, student);
         } catch (error) {
             next(error);
@@ -64,7 +64,7 @@ export class StudentController {
 
     async update(req: Request, res: Response, next: NextFunction) {
         try {
-            const studentId = req.params.id;
+            const studentId = req.params.id as string;
             const student = await studentService.update(studentId, req.tenantId!, req.body);
             sendSuccess(res, student);
         } catch (error) {
@@ -126,7 +126,7 @@ export class StudentController {
 
     async getCampusProfile(req: Request, res: Response, next: NextFunction) {
         try {
-            const profile = await studentProfileService.getCampusProfile(req.params.id, req.tenantId!);
+            const profile = await studentProfileService.getCampusProfile(req.params.id as string, req.tenantId!);
             sendSuccess(res, profile);
         } catch (error) {
             next(error);

@@ -46,6 +46,14 @@ function extractStoragePathParts(
     return null;
 }
 
+export function extractStorageProxyTarget(
+    value: unknown,
+): { bucketId: string; fileId: string } | null {
+    const normalized = normalizeStorageProxyUrl(value);
+    if (!normalized) return null;
+    return extractStoragePathParts(normalized);
+}
+
 export function buildStorageProxyUrl(bucketId: string, fileId: string): string {
     return `/api/v1/storage/${encodeURIComponent(bucketId)}/${encodeURIComponent(fileId)}`;
 }

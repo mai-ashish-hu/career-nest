@@ -1,5 +1,6 @@
 import { jobQueue } from './queue';
 import { analyticsService } from '../services/analytics.service';
+import logger from '../config/logger';
 import { cache, analyticsCacheKey } from '../utils/cache';
 
 interface AnalyticsRecalcData {
@@ -9,14 +10,14 @@ interface AnalyticsRecalcData {
 export function registerAnalyticsJobs(): void {
     jobQueue.register('recalculate-placement-stats', async (data: unknown) => {
         const { tenantId } = data as AnalyticsRecalcData;
-        console.log(`[Analytics Job] Recalculating stats for tenant: ${tenantId}`);
+        logger.info({ tenantId }, 'Recalculating placement stats');
 
         // Invalidate cache first so getPlacementAnalytics recomputes fresh data
         await cache.del(analyticsCacheKey(tenantId));
         await analyticsService.getPlacementAnalytics(tenantId); // warms cache internally
 
-        console.log(`[Analytics Job] Completed for tenant: ${tenantId}`);
+        logger.info({ tenantId }, 'Completed placement stats recalculation');
     });
 
-    console.log('[Jobs] Analytics jobs registered');
+    logger.info('Analytics jobs registered');
 }

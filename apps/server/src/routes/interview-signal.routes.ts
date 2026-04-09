@@ -81,7 +81,7 @@ router.get('/rooms/:roomId/ably-token', requireAuthenticated, async (req, res, n
             throw new AppError(503, 'ABLY_NOT_CONFIGURED', 'Realtime signaling is not configured');
         }
 
-        const { roomId } = req.params;
+        const { roomId } = req.params as Record<string, string>;
         const requester: SignalRequester = {
             userId: req.user!.$id,
             role: req.user!.role,

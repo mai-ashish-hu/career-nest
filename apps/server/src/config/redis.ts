@@ -1,5 +1,6 @@
 import Redis from 'ioredis';
 import { env } from './env';
+import logger from './logger';
 
 /**
  * Redis client singleton for caching and job queue backing.
@@ -16,7 +17,7 @@ function createRedisClient(): Redis {
         enableReadyCheck: true,
         retryStrategy(times) {
             if (times > 10) {
-                console.error('[Redis] Max retries reached, giving up reconnection');
+                logger.error('Redis max retries reached, giving up reconnection');
                 return null;
             }
             return Math.min(times * 200, 5000);
@@ -26,7 +27,7 @@ function createRedisClient(): Redis {
 
     client.on('connect', () => {
         redisAvailable = true;
-        console.log('[Redis] Connected successfully');
+        logger.info('Redis connected successfully');
     });
 
     client.on('ready', () => {
@@ -35,7 +36,7 @@ function createRedisClient(): Redis {
 
     client.on('error', (err) => {
         redisAvailable = false;
-        console.error('[Redis] Connection error:', err.message);
+        logger.error({ err }, 'Redis connection error');
     });
 
     client.on('close', () => {
@@ -57,16 +58,16 @@ export function getRedisClient(): Redis | null {
 export async function connectRedis(): Promise<void> {
     const client = getRedisClient();
     if (!client) {
-        console.log('[Redis] No REDIS_URL configured, running without Redis');
+        logger.warn('No REDIS_URL configured, running without Redis');
         return;
     }
 
     try {
         await client.connect();
     } catch (err) {
-        console.error(
-            '[Redis] Failed to connect (app will continue without Redis):',
-            (err as Error).message,
+        logger.error(
+            { err },
+            'Failed to connect to Redis; the app will continue without Redis',
         );
     }
 }

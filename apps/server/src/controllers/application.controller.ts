@@ -70,7 +70,7 @@ export class ApplicationController {
                 throw new ForbiddenError('Company profile not found');
             }
 
-            const application = await applicationService.getByIdWithDetails(req.params.id, req.tenantId!) as any;
+            const application = await applicationService.getByIdWithDetails(req.params.id as string, req.tenantId!) as any;
 
             // Company: verify the drive belongs to their company
             if (companyId) {
@@ -96,7 +96,7 @@ export class ApplicationController {
             }
 
             const application = await applicationService.updateStage(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 req.body.stage,
                 companyId

@@ -1,19 +1,26 @@
 import type { Request } from 'express';
-import rateLimit from 'express-rate-limit';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
+import { extractPortalSessionToken } from '../utils/portal-session';
 
 type AuthenticatedPayload = {
     userId: string | null;
     role: string | null;
 };
 
-function getAuthenticatedPayload(req: Request): AuthenticatedPayload {
+async function getAuthenticatedPayload(req: Request): Promise<AuthenticatedPayload> {
     const authHeader = req.headers.authorization;
     const bearerToken = authHeader?.startsWith('Bearer ')
         ? authHeader.slice('Bearer '.length).trim()
         : '';
-    const token = bearerToken;
+    const portalHint = typeof req.headers['x-portal-id'] === 'string'
+        ? req.headers['x-portal-id']
+        : undefined;
+    const sessionToken = bearerToken
+        ? null
+        : await extractPortalSessionToken(req.headers.cookie, portalHint);
+    const token = bearerToken || sessionToken || '';
     if (!token) {
         return { userId: null, role: null };
     }
@@ -44,9 +51,9 @@ export const defaultRateLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => {
+    skip: async (req) => {
         if (req.path.startsWith('/api/v1/auth')) return true;
-        return Boolean(getAuthenticatedPayload(req).userId);
+        return Boolean((await getAuthenticatedPayload(req)).userId);
     },
 });
 
@@ -76,10 +83,10 @@ export const authRateLimiter = rateLimit({
 export const authenticatedRateLimiter = rateLimit({
     windowMs: 60 * 1000, // 1 minute
     max: 60, // 60 requests per minute per user
-    keyGenerator: (req) => {
-        const auth = getAuthenticatedPayload(req);
+    keyGenerator: async (req) => {
+        const auth = await getAuthenticatedPayload(req);
         // Use authenticated user ID if available, fall back to IP
-        return (req as any).user?.$id || auth.userId || req.ip || 'unknown';
+        return (req as any).user?.$id || auth.userId || ipKeyGenerator(req.ip || 'unknown');
     },
     message: {
         success: false,
@@ -90,9 +97,9 @@ export const authenticatedRateLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => {
+    skip: async (req) => {
         if (req.path.startsWith('/api/v1/auth')) return true;
-        const auth = getAuthenticatedPayload(req);
+        const auth = await getAuthenticatedPayload(req);
         if (!auth.userId) return true;
         // Don't rate limit super admins
         return (req as any).user?.role === 'super_admin' || auth.role === 'super_admin';
@@ -106,9 +113,9 @@ export const authenticatedRateLimiter = rateLimit({
 export const writeRateLimiter = rateLimit({
     windowMs: 60 * 1000, // 1 minute
     max: 20, // 20 write operations per minute per user
-    keyGenerator: (req) => {
-        const auth = getAuthenticatedPayload(req);
-        return (req as any).user?.$id || auth.userId || req.ip || 'unknown';
+    keyGenerator: async (req) => {
+        const auth = await getAuthenticatedPayload(req);
+        return (req as any).user?.$id || auth.userId || ipKeyGenerator(req.ip || 'unknown');
     },
     message: {
         success: false,
@@ -119,10 +126,10 @@ export const writeRateLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-    skip: (req) => {
+    skip: async (req) => {
         if (req.path.startsWith('/api/v1/auth')) return true;
         if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) return true;
-        const auth = getAuthenticatedPayload(req);
+        const auth = await getAuthenticatedPayload(req);
         if (!auth.userId) return true;
         return (req as any).user?.role === 'super_admin' || auth.role === 'super_admin';
     },

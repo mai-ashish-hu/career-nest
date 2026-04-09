@@ -6,7 +6,7 @@ import {
 } from '@careernest/shared';
 import { databases } from '../config/appwrite';
 import { env } from '../config/env';
-import { NotFoundError, ValidationError, ForbiddenError } from '../utils/errors';
+import { NotFoundError, ValidationError } from '../utils/errors';
 import { normalizeStorageProxyUrl, signStorageProxyUrlForTenant } from '../utils/media-access';
 import { studentService } from './student.service';
 import { sanitizeText } from '../utils/sanitize';
@@ -32,27 +32,9 @@ const DEFAULT_CHANNELS = [
     },
 ] as const;
 
-// Bot-managed channels created automatically but not editable by students
-const BOT_CHANNELS = [
-    {
-        slug: 'courses',
-        name: 'Courses',
-        description: 'Free online courses and learning resources shared by CareerNest',
-        isDefault: false,
-    },
-] as const;
-
-// Slugs where students cannot post messages (bot-only)
-const READ_ONLY_CHANNEL_SLUGS = new Set(['courses']);
-const BOT_SENDER_ID = 'careernest-bot';
 
 function normalizeText(value: unknown): string {
     return typeof value === 'string' ? value.trim() : '';
-}
-
-function nullableText(value: unknown): string | null {
-    const normalized = normalizeText(value);
-    return normalized || null;
 }
 
 export class CampusChatService {
@@ -137,23 +119,6 @@ export class CampusChatService {
                 existingBySlug.set(channel.slug, created as Record<string, any>);
             }
 
-            for (const channel of BOT_CHANNELS) {
-                if (existingBySlug.has(channel.slug)) continue;
-                const created = await databases.createDocument(
-                    this.databaseId,
-                    this.channelCollectionId,
-                    ID.unique(),
-                    {
-                        tenantId,
-                        slug: channel.slug,
-                        name: channel.name,
-                        description: channel.description,
-                        isDefault: channel.isDefault,
-                    }
-                );
-                existingBySlug.set(channel.slug, created as Record<string, any>);
-            }
-
             return [...existingBySlug.values()].sort((a, b) =>
                 normalizeText(a.name).localeCompare(normalizeText(b.name))
             );
@@ -167,13 +132,15 @@ export class CampusChatService {
 
     async listChannels(tenantId: string): Promise<CampusChatChannel[]> {
         const channels = await this.ensureDefaultChannels(tenantId);
-        return channels.map((channel) => ({
-            id: String(channel.$id || ''),
-            name: normalizeText(channel.name),
-            slug: normalizeText(channel.slug),
-            description: normalizeText(channel.description),
-            isDefault: Boolean(channel.isDefault),
-        }));
+        return channels
+            .filter((channel) => normalizeText(channel.slug) !== 'courses')
+            .map((channel) => ({
+                id: String(channel.$id || ''),
+                name: normalizeText(channel.name),
+                slug: normalizeText(channel.slug),
+                description: normalizeText(channel.description),
+                isDefault: Boolean(channel.isDefault),
+            }));
     }
 
     private async getChannel(tenantId: string, channelId: string): Promise<Record<string, any>> {
@@ -243,11 +210,7 @@ export class CampusChatService {
         input: SendCampusChatMessageInput
     ): Promise<CampusChatMessage> {
         const student = await studentService.getByUserId(studentUserId, tenantId, email);
-        const channel = await this.getChannel(tenantId, input.channelId);
-
-        if (READ_ONLY_CHANNEL_SLUGS.has(normalizeText(channel.slug))) {
-            throw new ForbiddenError('This channel is managed by CareerNestBot and does not accept messages.');
-        }
+        await this.getChannel(tenantId, input.channelId);
 
         const departmentField = student.departements ?? student.departments ?? student.department;
         const senderDepartmentName = typeof departmentField === 'object' && departmentField
@@ -291,62 +254,7 @@ export class CampusChatService {
             throw error;
         }
     }
-    /** Get or create the Courses bot channel for a tenant, returning its document ID. */
-    async getOrCreateCoursesChannel(tenantId: string): Promise<string | null> {
-        try {
-            const existing = await databases.listDocuments(this.databaseId, this.channelCollectionId, [
-                Query.equal('tenantId', tenantId),
-                Query.equal('slug', 'courses'),
-                Query.limit(1),
-            ]);
-            if (existing.total > 0) {
-                return String((existing.documents[0] as Record<string, any>).$id || '');
-            }
-
-            const created = await databases.createDocument(
-                this.databaseId,
-                this.channelCollectionId,
-                ID.unique(),
-                {
-                    tenantId,
-                    slug: 'courses',
-                    name: 'Courses',
-                    description: 'Free online courses and learning resources shared by CareerNest',
-                    isDefault: false,
-                }
-            );
-            return String((created as Record<string, any>).$id || '');
-        } catch {
-            return null;
-        }
-    }
-
-    /** Post a bot message directly into a channel. No student auth required. */
-    async postBotMessage(tenantId: string, channelId: string, body: string): Promise<void> {
-        try {
-            await databases.createDocument(
-                this.databaseId,
-                this.messageCollectionId,
-                ID.unique(),
-                {
-                    tenantId,
-                    channelId,
-                    // Use a stable synthetic sender ID so bot messages work even when
-                    // the Appwrite schema requires senderStudentId to be non-null.
-                    senderStudentId: BOT_SENDER_ID,
-                    senderName: 'CareerNestBot',
-                    senderDepartmentName: null,
-                    senderProfilePicture: null,
-                    body: sanitizeText(body),
-                }
-            );
-        } catch (error) {
-            if (this.isMissingSchemaError(error)) throw this.schemaError();
-            throw error;
-        }
-    }
-
-    /** List channels for a college admin (TPO). Ensures all default/bot channels exist. */
+    /** List channels for a college admin (TPO). Ensures all default channels exist. */
     async listChannelsAdmin(tenantId: string): Promise<CampusChatChannel[]> {
         return this.listChannels(tenantId);
     }

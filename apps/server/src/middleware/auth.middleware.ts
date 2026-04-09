@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { AuthenticationError } from '../utils/errors';
 import { tokenBlocklist } from '../utils/token-blocklist';
 import { extractPortalSessionToken } from '../utils/portal-session';
+import { setSentryUserContext } from '../sentry';
 import type { Role } from '@careernest/shared';
 
 interface JWTPayload {
@@ -28,9 +29,15 @@ export async function authMiddleware(req: Request, _res: Response, next: NextFun
         const bearerToken = authHeader?.startsWith('Bearer ')
             ? authHeader.slice('Bearer '.length).trim()
             : '';
+        // Pass X-Portal-Id header to extractPortalSessionToken so only the
+        // correct portal's cookie is used — prevents privilege confusion when
+        // multiple portal cookies exist in the browser.
+        const portalHint = typeof req.headers['x-portal-id'] === 'string'
+            ? req.headers['x-portal-id']
+            : undefined;
         const sessionToken = bearerToken
             ? null
-            : await extractPortalSessionToken(req.headers.cookie);
+            : await extractPortalSessionToken(req.headers.cookie, portalHint);
         const token = bearerToken || sessionToken || '';
         if (!token) {
             throw new AuthenticationError('No token provided');
@@ -53,6 +60,8 @@ export async function authMiddleware(req: Request, _res: Response, next: NextFun
             companyId: decoded.companyId,
             department: decoded.department ?? undefined,
         };
+
+        setSentryUserContext(req.user);
 
         // Attach raw token metadata for logout revocation
         (req as Request & { tokenMeta?: { jti?: string; exp?: number } }).tokenMeta = {

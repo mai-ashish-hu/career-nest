@@ -2,7 +2,6 @@ import { Request, Response, NextFunction } from 'express';
 import { databases, storage } from '../config/appwrite';
 import { env } from '../config/env';
 import { ID, Query } from 'node-appwrite';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { InputFile } = require('node-appwrite/file');
 import { sendSuccess, sendCreated, sendPaginated, sendMessage } from '../utils/response';
 import { parsePagination } from '../utils/pagination';
@@ -161,7 +160,7 @@ export class CourseController {
             const course = await databases.getDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_COURSES,
-                req.params.id,
+                req.params.id as string,
             );
 
             if (course.tenantId !== req.tenantId) {
@@ -173,8 +172,8 @@ export class CourseController {
             if (course.courseType === 'video') {
                 try {
                     // Lazy-migrate legacy single-video courses on first access
-                    await courseSectionService.migrateFromLegacy(req.params.id, req.tenantId!);
-                    const result = await courseSectionService.listByCourse(req.params.id, req.tenantId!);
+                    await courseSectionService.migrateFromLegacy(req.params.id as string, req.tenantId!);
+                    const result = await courseSectionService.listByCourse(req.params.id as string, req.tenantId!);
                     sections = result.sections;
                 } catch {
                     // course_sections collection may not exist yet
@@ -199,7 +198,7 @@ export class CourseController {
             const course = await databases.getDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_COURSES,
-                req.params.id,
+                req.params.id as string,
             );
 
             if (course.tenantId !== req.tenantId) {
@@ -226,7 +225,7 @@ export class CourseController {
             const updated = await databases.updateDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_COURSES,
-                req.params.id,
+                req.params.id as string,
                 updateData,
             );
             sendSuccess(res, updated);
@@ -240,7 +239,7 @@ export class CourseController {
             const course = await databases.getDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_COURSES,
-                req.params.id,
+                req.params.id as string,
             );
 
             if (course.tenantId !== req.tenantId) {
@@ -249,14 +248,14 @@ export class CourseController {
 
             // Cascade: delete all sections + their video files
             try {
-                await courseSectionService.deleteAllForCourse(req.params.id, req.tenantId!);
+                await courseSectionService.deleteAllForCourse(req.params.id as string, req.tenantId!);
             } catch {
                 // Non-fatal if collection doesn't exist yet
             }
 
             // Cascade: delete chat messages
             try {
-                await courseChatService.deleteAllForCourse(req.params.id, req.tenantId!);
+                await courseChatService.deleteAllForCourse(req.params.id as string, req.tenantId!);
             } catch {
                 // Non-fatal
             }
@@ -273,7 +272,7 @@ export class CourseController {
             await databases.deleteDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_COURSES,
-                req.params.id,
+                req.params.id as string,
             );
             sendMessage(res, 'Course deleted successfully');
         } catch (error) {
@@ -285,7 +284,7 @@ export class CourseController {
 
     async listSections(req: Request, res: Response, next: NextFunction) {
         try {
-            const result = await courseSectionService.listByCourse(req.params.id, req.tenantId!);
+            const result = await courseSectionService.listByCourse(req.params.id as string, req.tenantId!);
             sendSuccess(res, result);
         } catch (error) {
             next(error);
@@ -294,7 +293,7 @@ export class CourseController {
 
     async createSection(req: Request, res: Response, next: NextFunction) {
         try {
-            const section = await courseSectionService.create(req.params.id, req.tenantId!, {
+            const section = await courseSectionService.create(req.params.id as string, req.tenantId!, {
                 ...req.body,
                 ...(req.uploadedVideoFile
                     ? {
@@ -314,8 +313,8 @@ export class CourseController {
     async getSection(req: Request, res: Response, next: NextFunction) {
         try {
             const section = await courseSectionService.getById(
-                req.params.sectionId,
-                req.params.id,
+                req.params.sectionId as string,
+                req.params.id as string,
                 req.tenantId!,
             );
             sendSuccess(res, section);
@@ -327,8 +326,8 @@ export class CourseController {
     async updateSection(req: Request, res: Response, next: NextFunction) {
         try {
             const section = await courseSectionService.update(
-                req.params.sectionId,
-                req.params.id,
+                req.params.sectionId as string,
+                req.params.id as string,
                 req.tenantId!,
                 {
                     ...req.body,
@@ -351,8 +350,8 @@ export class CourseController {
     async deleteSection(req: Request, res: Response, next: NextFunction) {
         try {
             const result = await courseSectionService.delete(
-                req.params.sectionId,
-                req.params.id,
+                req.params.sectionId as string,
+                req.params.id as string,
                 req.tenantId!,
             );
             sendSuccess(res, result);
@@ -363,7 +362,7 @@ export class CourseController {
 
     async reorderSections(req: Request, res: Response, next: NextFunction) {
         try {
-            const result = await courseSectionService.reorder(req.params.id, req.tenantId!, req.body);
+            const result = await courseSectionService.reorder(req.params.id as string, req.tenantId!, req.body);
             sendSuccess(res, result);
         } catch (error) {
             next(error);
@@ -376,7 +375,7 @@ export class CourseController {
             const after = req.query.after as string | undefined;
             const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 100;
             const result = await courseChatService.listByCourse(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 { limit, after },
             );
@@ -392,7 +391,7 @@ export class CourseController {
                 req.tenantId!,
                 req.user!.$id,
                 req.user!.name || 'Anonymous',
-                { courseId: req.params.id, message: req.body.message },
+                { courseId: req.params.id as string, message: req.body.message },
             );
             sendCreated(res, message);
         } catch (error) {
@@ -404,7 +403,7 @@ export class CourseController {
 
     async streamVideo(req: Request, res: Response, next: NextFunction) {
         try {
-            const fileId = req.params.fileId;
+            const fileId = req.params.fileId as string;
             const claims = verifyMediaAccessToken(String(req.query.accessToken || ''));
             if (claims.scope !== 'course_video' || claims.fileId !== fileId) {
                 throw new ForbiddenError('You are not authorized to access this video');

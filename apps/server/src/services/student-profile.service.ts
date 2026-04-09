@@ -1,5 +1,4 @@
 import { ID, Permission, Query, Role } from 'node-appwrite';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { InputFile } = require('node-appwrite/file');
 import sharp from 'sharp';
 import {
@@ -9,9 +8,10 @@ import {
 } from '@careernest/shared';
 import { databases, storage } from '../config/appwrite';
 import { env } from '../config/env';
-import { NotFoundError, ValidationError } from '../utils/errors';
+import { ValidationError } from '../utils/errors';
 import {
     buildStorageProxyUrl,
+    extractStorageProxyTarget,
     normalizeStorageProxyUrl,
     signStorageProxyUrlForTenant,
 } from '../utils/media-access';
@@ -63,12 +63,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function safeFloat(value: unknown): number | null {
-    if (value === null || value === undefined || value === '') return null;
-    const num = Number(value);
-    return Number.isFinite(num) ? num : null;
-}
-
 function safeInt(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null;
     const num = parseInt(String(value), 10);
@@ -117,6 +111,43 @@ export class StudentProfileService {
 
     private signStorageUrl(value: unknown, tenantId: string): string {
         return signStorageProxyUrlForTenant(value, tenantId);
+    }
+
+    private async assertOwnedStorageAsset(
+        value: unknown,
+        ownerId: string,
+        allowedBuckets: string[],
+        fieldLabel: string,
+    ): Promise<string> {
+        const normalized = normalizeStorageProxyUrl(value);
+        if (!normalized) return '';
+
+        const target = extractStorageProxyTarget(normalized);
+        if (!target) {
+            return normalized;
+        }
+
+        if (!allowedBuckets.includes(target.bucketId)) {
+            throw new ValidationError(`${fieldLabel} uses an unsupported storage bucket.`);
+        }
+
+        const ownerReadPermission = Permission.read(Role.user(ownerId));
+
+        try {
+            const file = await storage.getFile(target.bucketId, target.fileId) as {
+                $permissions?: string[];
+            };
+            if (!Array.isArray(file.$permissions) || !file.$permissions.includes(ownerReadPermission)) {
+                throw new ValidationError(`${fieldLabel} must reference a file uploaded by this student.`);
+            }
+        } catch (error) {
+            if (error instanceof ValidationError) {
+                throw error;
+            }
+            throw new ValidationError(`${fieldLabel} must reference a file uploaded by this student.`);
+        }
+
+        return normalized;
     }
 
     private getErrorMessage(error: unknown): string {
@@ -565,6 +596,35 @@ export class StudentProfileService {
             projects: normalizeArray<Record<string, unknown>>(input.projects),
         };
 
+        safeInput.profilePicture = await this.assertOwnedStorageAsset(
+            safeInput.profilePicture,
+            studentId,
+            [this.profilePhotoBucketId],
+            'Profile picture',
+        );
+        safeInput.achievements = await Promise.all(
+            safeInput.achievements.map(async (item) => ({
+                ...item,
+                certificateUrl: await this.assertOwnedStorageAsset(
+                    item.certificateUrl,
+                    studentId,
+                    [this.certificateBucketId],
+                    'Achievement certificate',
+                ),
+            })),
+        );
+        safeInput.experience = await Promise.all(
+            safeInput.experience.map(async (item) => ({
+                ...item,
+                certificateUrl: await this.assertOwnedStorageAsset(
+                    item.certificateUrl,
+                    studentId,
+                    [this.certificateBucketId],
+                    'Experience certificate',
+                ),
+            })),
+        );
+
         const profilePayload = {
             tenantId,
             studentId,
@@ -701,7 +761,6 @@ export class StudentProfileService {
         }
 
         let uploadBuffer = sourceBuffer;
-        let uploadFileType = fileType || 'application/octet-stream';
         let uploadFileName = fileName;
 
         if (isProfilePhoto) {
@@ -710,7 +769,6 @@ export class StudentProfileService {
             } catch {
                 throw new ValidationError('Invalid profile photo. Please upload a valid image file.');
             }
-            uploadFileType = 'image/png';
             const baseName = fileName.replace(/\.[^.]+$/, '') || 'profile-photo';
             uploadFileName = `${baseName}.png`;
         }

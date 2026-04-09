@@ -36,7 +36,7 @@ export class DriveController {
                 throw new ForbiddenError('Company profile not found');
             }
 
-            const drive = await driveService.getById(req.params.id, req.tenantId, companyId);
+            const drive = await driveService.getById(req.params.id as string, req.tenantId, companyId);
             sendSuccess(res, drive);
         } catch (error) {
             next(error);
@@ -71,7 +71,7 @@ export class DriveController {
                 throw new ForbiddenError('Company profile not found');
             }
 
-            const drive = await driveService.update(req.params.id, req.tenantId!, req.body, companyId);
+            const drive = await driveService.update(req.params.id as string, req.tenantId!, req.body, companyId);
             sendSuccess(res, drive);
         } catch (error) {
             next(error);
@@ -85,10 +85,10 @@ export class DriveController {
                 throw new ForbiddenError('Company profile not found');
             }
 
-            await driveService.delete(req.params.id, req.tenantId!, companyId);
+            await driveService.delete(req.params.id as string, req.tenantId!, companyId);
 
             // Cascade: delete all applications linked to this drive via background job
-            jobQueue.add('cascade-delete', { target: 'drive', driveId: req.params.id }).catch(() => {
+            jobQueue.add('cascade-delete', { target: 'drive', driveId: req.params.id as string }).catch(() => {
                 // Non-fatal: job may be processed in-memory if Redis is unavailable
             });
 
@@ -111,7 +111,7 @@ export class DriveController {
             }
 
             // Verify access to the drive
-            await driveService.getById(req.params.id, req.tenantId, companyId);
+            await driveService.getById(req.params.id as string, req.tenantId, companyId);
 
             const { page, limit } = parsePagination(req);
 
@@ -126,7 +126,7 @@ export class DriveController {
 
             const queries = [
                 Query.equal('tenantId', req.tenantId!),
-                Query.equal('driveId', req.params.id),
+                Query.equal('driveId', req.params.id as string),
                 Query.limit(limit),
                 Query.offset((page - 1) * limit),
                 Query.orderDesc('appliedAt'),

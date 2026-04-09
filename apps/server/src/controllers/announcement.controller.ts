@@ -36,7 +36,6 @@ export class AnnouncementController {
                     title: sanitizeText(req.body.title),
                     body: sanitizeText(req.body.body),
                     createdBy: req.user!.$id,
-                    authorName: req.user?.name || req.user?.email || 'Placement Cell',
                     createdAt: new Date().toISOString(),
                 }
             );
@@ -73,7 +72,7 @@ export class AnnouncementController {
             const announcement = await databases.getDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_ANNOUNCEMENTS,
-                req.params.id
+                req.params.id as string
             );
 
             if (announcement.tenantId !== req.tenantId) {
@@ -99,7 +98,7 @@ export class AnnouncementController {
             const announcement = await databases.getDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_ANNOUNCEMENTS,
-                req.params.id
+                req.params.id as string
             );
 
             if (announcement.tenantId !== req.tenantId) {
@@ -113,7 +112,7 @@ export class AnnouncementController {
             const updated = await databases.updateDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_ANNOUNCEMENTS,
-                req.params.id,
+                req.params.id as string,
                 updateData
             );
             sendSuccess(res, updated);
@@ -127,7 +126,7 @@ export class AnnouncementController {
             const announcement = await databases.getDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_ANNOUNCEMENTS,
-                req.params.id
+                req.params.id as string
             );
 
             if (announcement.tenantId !== req.tenantId) {
@@ -137,7 +136,7 @@ export class AnnouncementController {
             await databases.deleteDocument(
                 env.APPWRITE_DATABASE_ID,
                 env.COLLECTION_ANNOUNCEMENTS,
-                req.params.id
+                req.params.id as string
             );
             sendSuccess(res, { message: 'Announcement deleted successfully' });
         } catch (error) {

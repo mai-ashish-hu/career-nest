@@ -9,9 +9,10 @@
         "./*": "./src/*.ts"
     },
     "dependencies": {
-        "@remix-run/node": "^2.15.0"
+        "@remix-run/node": "^2.17.4",
+        "@sentry/remix": "^10.47.0"
     },
     "devDependencies": {
-        "typescript": "^5.4.0"
+        "typescript": "^5.9.3"
     }
 }

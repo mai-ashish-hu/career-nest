@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodSchema, ZodError } from 'zod';
+import { ZodType, ZodError } from 'zod';
 import { ValidationError } from '../utils/errors';
 import { sanitizeObject } from '../utils/sanitize';
 
@@ -7,15 +7,15 @@ import { sanitizeObject } from '../utils/sanitize';
  * Validation middleware factory: Validates request body against a Zod schema.
  * @param schema - Zod schema to validate against
  */
-export function validate(schema: ZodSchema) {
+export function validate(schema: ZodType) {
     return (req: Request, _res: Response, next: NextFunction): void => {
         try {
             const result = schema.safeParse(req.body);
 
             if (!result.success) {
-                const errors = result.error.errors.map((err: ZodError['errors'][0]) => ({
-                    field: err.path.join('.'),
-                    message: err.message,
+                const errors = result.error.issues.map((issue: ZodError['issues'][0]) => ({
+                    field: issue.path.join('.'),
+                    message: issue.message,
                 }));
 
                 throw new ValidationError('Validation failed', errors);
@@ -35,21 +35,21 @@ export function validate(schema: ZodSchema) {
 /**
  * Validates query parameters against a Zod schema
  */
-export function validateQuery(schema: ZodSchema) {
+export function validateQuery(schema: ZodType) {
     return (req: Request, _res: Response, next: NextFunction): void => {
         try {
             const result = schema.safeParse(req.query);
 
             if (!result.success) {
-                const errors = result.error.errors.map((err: ZodError['errors'][0]) => ({
-                    field: err.path.join('.'),
-                    message: err.message,
+                const errors = result.error.issues.map((issue: ZodError['issues'][0]) => ({
+                    field: issue.path.join('.'),
+                    message: issue.message,
                 }));
 
                 throw new ValidationError('Query parameter validation failed', errors);
             }
 
-            req.query = result.data;
+            req.query = result.data as typeof req.query;
             next();
         } catch (error) {
             next(error);

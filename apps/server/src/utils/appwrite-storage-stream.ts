@@ -1,6 +1,7 @@
 import { Readable } from 'stream';
 import { Response } from 'express';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import { AppError, NotFoundError, ServiceUnavailableError } from './errors';
 
 type StreamAppwriteStorageFileArgs = {
@@ -68,5 +69,29 @@ export async function streamAppwriteStorageFile(args: StreamAppwriteStorageFileA
         return;
     }
 
-    Readable.fromWeb(upstream.body as never).pipe(args.res);
+    const source = Readable.fromWeb(upstream.body as never);
+
+    source.on('error', (error) => {
+        logger.error(
+            { bucketId: args.bucketId, err: error, fileId: args.fileId },
+            'Appwrite storage stream failed',
+        );
+
+        if (!args.res.headersSent) {
+            args.res.status(502).end();
+            return;
+        }
+
+        args.res.destroy(error as Error);
+    });
+
+    args.res.on('error', (error) => {
+        logger.warn(
+            { bucketId: args.bucketId, err: error, fileId: args.fileId },
+            'Downstream response stream failed',
+        );
+        source.destroy(error as Error);
+    });
+
+    source.pipe(args.res);
 }

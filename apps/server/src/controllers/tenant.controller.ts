@@ -15,7 +15,7 @@ export class TenantController {
 
     async getById(req: Request, res: Response, next: NextFunction) {
         try {
-            const tenant = await tenantService.getById(req.params.id);
+            const tenant = await tenantService.getById(req.params.id as string);
             sendSuccess(res, tenant);
         } catch (error) {
             next(error);
@@ -34,7 +34,7 @@ export class TenantController {
 
     async update(req: Request, res: Response, next: NextFunction) {
         try {
-            const tenant = await tenantService.update(req.params.id, req.body);
+            const tenant = await tenantService.update(req.params.id as string, req.body);
             sendSuccess(res, tenant);
         } catch (error) {
             next(error);
@@ -43,7 +43,7 @@ export class TenantController {
 
     async delete(req: Request, res: Response, next: NextFunction) {
         try {
-            const result = await tenantService.delete(req.params.id);
+            const result = await tenantService.delete(req.params.id as string);
             sendSuccess(res, result);
         } catch (error) {
             next(error);
@@ -52,7 +52,7 @@ export class TenantController {
 
     async getTeamMembers(req: Request, res: Response, next: NextFunction) {
         try {
-            const result = await tenantService.getTeamMembers(req.params.id);
+            const result = await tenantService.getTeamMembers(req.params.id as string);
             sendSuccess(res, result);
         } catch (error) {
             next(error);
@@ -61,7 +61,7 @@ export class TenantController {
 
     async listDepartments(req: Request, res: Response, next: NextFunction) {
         try {
-            const departments = await tenantService.listDepartments(req.params.id);
+            const departments = await tenantService.listDepartments(req.params.id as string);
             sendSuccess(res, departments);
         } catch (error) {
             next(error);
@@ -71,7 +71,7 @@ export class TenantController {
     async createDepartment(req: Request, res: Response, next: NextFunction) {
         try {
             const department = await tenantService.createDepartment(
-                req.params.id,
+                req.params.id as string,
                 req.body.departmentName,
                 {
                     currentUserEmail: req.user?.email,
@@ -88,7 +88,7 @@ export class TenantController {
 
     async deleteDepartment(req: Request, res: Response, next: NextFunction) {
         try {
-            const result = await tenantService.deleteDepartment(req.params.id, req.params.departmentId);
+            const result = await tenantService.deleteDepartment(req.params.id as string, req.params.departmentId as string);
             sendSuccess(res, result);
         } catch (error) {
             next(error);
@@ -101,7 +101,7 @@ export class TenantController {
             const filters = {
                 department: req.query.department as string | undefined,
             };
-            const result = await tenantService.listStudents(req.params.id, page, limit, filters);
+            const result = await tenantService.listStudents(req.params.id as string, page, limit, filters);
             sendPaginated(res, result.students, result.total, page, limit);
         } catch (error) {
             next(error);

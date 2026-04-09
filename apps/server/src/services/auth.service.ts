@@ -1,6 +1,7 @@
 import { Client, Account, Query } from 'node-appwrite';
 import { users as appwriteUsers, databases } from '../config/appwrite';
 import { env } from '../config/env';
+import logger from '../config/logger';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { AuthenticationError, ForbiddenError } from '../utils/errors';
@@ -134,7 +135,7 @@ export class AuthService {
         }
 
         if (!studentDoc) {
-            console.error(`[Auth] No student document found for email: ${email}`);
+            logger.warn({ email }, 'No student document found for email');
             return null;
         }
 
@@ -151,7 +152,7 @@ export class AuthService {
             );
 
             if (docs.total === 0) {
-                console.error(`[Auth] No company document found for email: ${email}`);
+                logger.warn({ email }, 'No company document found for email');
                 return { tenantId: null, companyId: null };
             }
 
@@ -162,7 +163,7 @@ export class AuthService {
                 companyId: companyDoc.$id,
             };
         } catch (error) {
-            console.error('[Auth] Failed to lookup company context:', error);
+            logger.error({ err: error, email }, 'Failed to look up company context');
             return { tenantId: null, companyId: null };
         }
     }
@@ -246,7 +247,7 @@ export class AuthService {
                 department = adminCtx.department;
             }
         } catch (error) {
-            console.error('[Auth] Failed to lookup tenantId:', error);
+            logger.error({ err: error, email }, 'Failed to look up tenantId during login');
         }
 
         // Create a JWT signed by our server

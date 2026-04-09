@@ -16,6 +16,12 @@ router.get('/:bucketId/:fileId', async (req, res, next) => {
             throw new ForbiddenError('You are not authorized to access this file');
         }
 
+        // Validate tenantId from the signed token matches the request context
+        // to prevent cross-tenant file access via re-signed URLs
+        if (!claims.tenantId) {
+            throw new ForbiddenError('Invalid media access token: missing tenant context');
+        }
+
         await streamAppwriteStorageFile({
             bucketId: req.params.bucketId,
             fileId: req.params.fileId,

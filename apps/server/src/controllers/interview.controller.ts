@@ -25,6 +25,7 @@ export class InterviewController {
             const filters: {
                 driveId?: string;
                 studentId?: string;
+                companyId?: string;
                 status?: string;
                 upcomingOnly?: boolean;
             } = {};
@@ -38,6 +39,11 @@ export class InterviewController {
                 filters.studentId = req.user.$id;
             }
 
+            // Company users can only see their own company's interviews
+            if (req.user?.role === 'company' && req.user.companyId) {
+                filters.companyId = req.user.companyId;
+            }
+
             const result = await interviewService.list(req.tenantId!, page, limit, filters);
             sendPaginated(res, result.interviews, result.total, page, limit);
         } catch (error) {
@@ -47,7 +53,12 @@ export class InterviewController {
 
     async getById(req: Request, res: Response, next: NextFunction) {
         try {
-            const interview = await interviewService.getById(req.params.id, req.tenantId!);
+            const interview = await interviewService.getById(
+                req.params.id as string,
+                req.tenantId!,
+                req.user!.role,
+                req.user!.companyId ?? undefined,
+            );
             sendSuccess(res, interview);
         } catch (error) {
             next(error);
@@ -57,7 +68,7 @@ export class InterviewController {
     async update(req: Request, res: Response, next: NextFunction) {
         try {
             const interview = await interviewService.update(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 req.body,
                 req.user!.$id,
@@ -73,7 +84,7 @@ export class InterviewController {
     async cancel(req: Request, res: Response, next: NextFunction) {
         try {
             const interview = await interviewService.cancel(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 req.user!.$id,
                 req.user!.role,
@@ -88,10 +99,11 @@ export class InterviewController {
     async getRoomDetails(req: Request, res: Response, next: NextFunction) {
         try {
             const room = await interviewService.getRoomDetails(
-                req.params.roomId,
+                req.params.roomId as string,
                 req.tenantId!,
                 req.user!.$id,
                 req.user!.role,
+                req.user!.companyId ?? undefined,
             );
             sendSuccess(res, room);
         } catch (error) {
@@ -109,10 +121,11 @@ export class InterviewController {
     async startVideoSession(req: Request, res: Response, next: NextFunction) {
         try {
             const result = await interviewService.startVideoSession(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 req.user!.$id,
                 req.user!.name || 'Interviewer',
+                req.user!.companyId ?? undefined,
             );
             sendSuccess(res, result);
         } catch (error) {
@@ -128,11 +141,12 @@ export class InterviewController {
     async joinVideoSession(req: Request, res: Response, next: NextFunction) {
         try {
             const result = await interviewService.joinVideoSession(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 req.user!.$id,
                 req.user!.name || req.user!.email || 'Participant',
                 req.user!.role,
+                req.user!.companyId ?? undefined,
             );
             sendSuccess(res, result);
         } catch (error) {
@@ -148,8 +162,10 @@ export class InterviewController {
     async endVideoSession(req: Request, res: Response, next: NextFunction) {
         try {
             const interview = await interviewService.endVideoSession(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
+                req.user!.role,
+                req.user!.companyId ?? undefined,
             );
             sendSuccess(res, interview);
         } catch (error) {
@@ -165,11 +181,13 @@ export class InterviewController {
     async extendVideoSession(req: Request, res: Response, next: NextFunction) {
         try {
             const result = await interviewService.extendVideoSession(
-                req.params.id,
+                req.params.id as string,
                 req.tenantId!,
                 req.body.addedMinutes,
                 req.user!.$id,
                 req.user!.name || req.user!.email || 'Interviewer',
+                req.user!.role,
+                req.user!.companyId ?? undefined,
             );
             sendSuccess(res, result);
         } catch (error) {

@@ -28,9 +28,34 @@ function getStorage(portalId: string) {
     return storage;
 }
 
-export async function extractPortalSessionToken(cookieHeader?: string): Promise<string | null> {
+/**
+ * Extract a portal session token from cookies.
+ *
+ * When `portalHint` is provided (via the X-Portal-Id header), ONLY that
+ * portal's cookie is checked. This prevents privilege confusion when
+ * multiple portal cookies exist in the same browser.
+ *
+ * Without a hint, falls back to iterating all portals (legacy behavior),
+ * but this path should be avoided in production.
+ */
+export async function extractPortalSessionToken(cookieHeader?: string, portalHint?: string): Promise<string | null> {
     if (!cookieHeader) return null;
 
+    // If a portal hint is provided, only check that specific portal's cookie
+    if (portalHint && portalIds.includes(portalHint as typeof portalIds[number])) {
+        try {
+            const session = await getStorage(portalHint).getSession(cookieHeader);
+            const token = session.get('token');
+            if (typeof token === 'string' && token.trim()) {
+                return token;
+            }
+        } catch {
+            // Cookie parse failure
+        }
+        return null;
+    }
+
+    // Legacy fallback: iterate all portals (kept for backwards compatibility)
     for (const portalId of portalIds) {
         try {
             const session = await getStorage(portalId).getSession(cookieHeader);

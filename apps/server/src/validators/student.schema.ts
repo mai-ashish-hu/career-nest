@@ -25,23 +25,48 @@ export const updateStudentSchema = z.object({
 
 const INTERNAL_STORAGE_PROXY_PATH_REGEX = /^\/api\/v1\/storage\/[^/\s]+\/[^/\s]+\/?$/;
 
-const optionalUrl = z.string().trim().transform((v) => {
-    if (v === '') return v;
-    const normalizedInternal = normalizeStorageProxyUrl(v);
-    if (INTERNAL_STORAGE_PROXY_PATH_REGEX.test(normalizedInternal)) {
-        return normalizedInternal.replace(/\/$/, '');
-    }
-    if (!/^https?:\/\//i.test(v)) return `https://${v}`;
-    return v;
-}).pipe(z.string().refine(
-    (v) => v === '' || INTERNAL_STORAGE_PROXY_PATH_REGEX.test(v) || z.string().url().safeParse(v).success,
-    { message: 'Must be a valid URL' }
-));
+function createStorageUrlField(allowedBuckets?: string[]) {
+    return z.string().trim().transform((v) => {
+        if (v === '') return v;
+        const normalizedInternal = normalizeStorageProxyUrl(v);
+        if (INTERNAL_STORAGE_PROXY_PATH_REGEX.test(normalizedInternal)) {
+            return normalizedInternal.replace(/\/$/, '');
+        }
+        if (!/^https?:\/\//i.test(v)) return `https://${v}`;
+        return v;
+    }).pipe(z.string().refine(
+        (v) => v === '' || INTERNAL_STORAGE_PROXY_PATH_REGEX.test(v) || z.string().url().safeParse(v).success,
+        { message: 'Must be a valid URL' }
+    ).refine(
+        (v) => {
+            if (v === '' || !allowedBuckets || allowedBuckets.length === 0) return true;
+            // For internal storage URLs, validate the bucket is in the allowed list
+            const match = v.match(/^\/api\/v1\/storage\/([^/\s]+)\/[^/\s]+$/);
+            if (!match) return true; // external URLs are allowed through (validated elsewhere)
+            const bucketId = decodeURIComponent(match[1]);
+            return allowedBuckets.includes(bucketId);
+        },
+        { message: 'File is from an unauthorized storage bucket' }
+    ));
+}
+
+// Generic URL field (for project URLs, repository URLs, etc.) — no bucket restriction
+const optionalUrl = createStorageUrlField();
+
+// Profile-picture URL field — only allow the profile photos bucket
+const profilePictureUrl = createStorageUrlField([
+    process.env.APPWRITE_BUCKET_PROFILE_PHOTOS || 'profilePhoto',
+]);
+
+// Certificate URL field — only allow the certificates bucket
+const certificateUrl = createStorageUrlField([
+    process.env.APPWRITE_BUCKET_CERTIFICATES || 'certificates',
+]);
 
 const profileAchievementSchema = z.object({
     title: z.string().trim().min(1, 'Achievement title is required').max(256),
     description: z.string().trim().max(2048).optional().default(''),
-    certificateUrl: optionalUrl.default(''),
+    certificateUrl: certificateUrl.default(''),
 });
 
 const profileEducationSchema = z.object({
@@ -59,7 +84,7 @@ const profileExperienceSchema = z.object({
     description: z.string().trim().max(2048).optional().default(''),
     start: z.string().trim().max(32).optional().default(''),
     end: z.string().trim().max(32).optional().default(''),
-    certificateUrl: optionalUrl.default(''),
+    certificateUrl: certificateUrl.default(''),
 });
 
 const profileProjectSchema = z.object({
@@ -75,7 +100,7 @@ export const updateStudentProfileSchema = z.object({
     about: z.string().trim().max(2048).optional().default(''),
     city: z.string().trim().max(128).optional().default(''),
     cgpa: z.string().trim().max(16).optional().default(''),
-    profilePicture: optionalUrl.optional().default(''),
+    profilePicture: profilePictureUrl.optional().default(''),
     skills: z.array(z.string().trim().min(1).max(128)).max(25).default([]),
     achievements: z.array(profileAchievementSchema).max(20).default([]),
     education: z.array(profileEducationSchema).max(20).default([]),

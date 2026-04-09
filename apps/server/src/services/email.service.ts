@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { env } from '../config/env';
+import logger from '../config/logger';
 
 export class EmailService {
     private transporter: nodemailer.Transporter;
@@ -24,9 +25,9 @@ export class EmailService {
                 subject,
                 html,
             });
-            console.log(`Email sent to ${to}: ${subject}`);
+            logger.info({ recipient: to, subject }, 'Email sent');
         } catch (error) {
-            console.error(`Failed to send email to ${to}:`, error);
+            logger.error({ err: error, recipient: to, subject }, 'Failed to send email');
         }
     }
 
