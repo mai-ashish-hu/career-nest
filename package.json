@@ -12,6 +12,7 @@
     "dev:college": "npm run dev --workspace=@careernest/web-college",
     "dev:student": "npm run dev --workspace=@careernest/web-student",
     "dev:company": "npm run dev --workspace=@careernest/web-company",
+    "interviews:backfill": "npm run interviews:backfill --workspace=@careernest/server --",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test:frontend": "vitest run --config vitest.frontend.config.ts",

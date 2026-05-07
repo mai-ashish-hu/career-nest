@@ -26,7 +26,7 @@ export function Sidebar({ links, collegeName, isOpen, onClose }: { links: Sideba
         </div>
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {links.map((link) => (
-            <NavLink key={link.to} to={link.to} onClick={onClose} className={({ isActive }) => isActive ? 'sidebar-link-active' : 'sidebar-link'}>
+            <NavLink key={link.to} to={link.to} onClick={onClose} className={({ isActive }: { isActive: boolean }) => isActive ? 'sidebar-link-active' : 'sidebar-link'}>
               {link.icon}<span>{link.label}</span>
             </NavLink>
           ))}

@@ -65,6 +65,20 @@ export class InterviewController {
         }
     }
 
+    async backfill(req: Request, res: Response, next: NextFunction) {
+        try {
+            const dryRun = String(req.query.dryRun || 'false').toLowerCase() === 'true';
+            const result = await interviewService.backfillLegacyInterviews(
+                req.tenantId!,
+                req.user!.$id,
+                dryRun,
+            );
+            sendSuccess(res, result);
+        } catch (error) {
+            next(error);
+        }
+    }
+
     async update(req: Request, res: Response, next: NextFunction) {
         try {
             const interview = await interviewService.update(
@@ -89,6 +103,7 @@ export class InterviewController {
                 req.user!.$id,
                 req.user!.role,
                 req.user!.companyId ?? undefined,
+                req.body?.cancelReason || req.body?.reason || '',
             );
             sendSuccess(res, interview);
         } catch (error) {
@@ -125,6 +140,7 @@ export class InterviewController {
                 req.tenantId!,
                 req.user!.$id,
                 req.user!.name || 'Interviewer',
+                req.user!.role,
                 req.user!.companyId ?? undefined,
             );
             sendSuccess(res, result);
@@ -207,6 +223,50 @@ export class InterviewController {
                 code: req.body.code,
                 stdin: req.body.stdin ?? req.body.input,
             });
+            sendSuccess(res, result);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async appendSessionEvents(req: Request, res: Response, next: NextFunction) {
+        try {
+            const result = await interviewService.appendSessionEvents(
+                req.params.id as string,
+                req.tenantId!,
+                req.user!.$id,
+                req.body.events,
+            );
+            sendSuccess(res, result);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async heartbeat(req: Request, res: Response, next: NextFunction) {
+        try {
+            const result = await interviewService.heartbeat(
+                req.params.id as string,
+                req.tenantId!,
+                req.user!.$id,
+                req.user!.role,
+                req.user!.companyId ?? undefined,
+            );
+            sendSuccess(res, result);
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async refreshToken(req: Request, res: Response, next: NextFunction) {
+        try {
+            const result = await interviewService.refreshVideoSessionToken(
+                req.params.id as string,
+                req.tenantId!,
+                req.user!.$id,
+                req.user!.role,
+                req.user!.companyId ?? undefined,
+            );
             sendSuccess(res, result);
         } catch (error) {
             next(error);

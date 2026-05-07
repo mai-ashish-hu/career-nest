@@ -27,13 +27,28 @@ import announcementRoutes from './routes/announcement.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import adminRoutes from './routes/admin.routes';
 import interviewRoutes from './routes/interview.routes';
+import interviewPipelineRoutes from './routes/interview-pipeline.routes';
+import interviewRoundRoutes from './routes/interview-round.routes';
+import interviewFeedbackRoutes from './routes/interview-feedback.routes';
+import interviewParticipantRoutes from './routes/interview-participant.routes';
+import interviewGroupRoutes from './routes/interview-group.routes';
+import interviewAvailabilityRoutes from './routes/interview-availability.routes';
+import interviewSchedulingRoutes from './routes/interview-scheduling.routes';
+import interviewAnalyticsRoutes from './routes/interview-analytics.routes';
+import interviewerRoutes from './routes/interviewer.routes';
 import interviewSignalRoutes from './routes/interview-signal.routes';
 import storageProxyRoutes from './routes/storage-proxy.routes';
 // Jobs
 import { registerEmailJobs } from './jobs/emailJob';
 import { registerAnalyticsJobs } from './jobs/analyticsJob';
 import { registerCascadeDeleteJobs } from './jobs/cascadeDeleteJob';
-import { startInterviewReminderScheduler, stopInterviewReminderScheduler } from './jobs/interviewReminderJob';
+import { registerInterviewReminderJobs, startInterviewReminderScheduler, stopInterviewReminderScheduler } from './jobs/interviewReminderJob';
+import { registerInterviewSessionJobs, startInterviewSessionScheduler } from './jobs/interviewSessionJob';
+import { registerInterviewSchedulingBatchJobs } from './jobs/interviewSchedulingBatchJob';
+import { registerInterviewAnalyticsSnapshotJobs, startInterviewAnalyticsSnapshotScheduler } from './jobs/interviewAnalyticsSnapshotJob';
+import { registerInterviewRetentionJobs, startInterviewRetentionScheduler } from './jobs/interviewRetentionJob';
+import { registerInterviewNotificationJobs, startFeedbackDueScheduler, stopFeedbackDueScheduler } from './jobs/interviewNotificationJob';
+import { registerInterviewOutcomeOverdueJobs, startOutcomeOverdueScheduler, stopOutcomeOverdueScheduler } from './jobs/interviewOutcomeOverdueJob';
 import { registerCleanupJobs } from './jobs/cleanupJob';
 import { jobQueue } from './jobs/queue';
 
@@ -308,6 +323,15 @@ app.use('/api/v1/announcements', announcementRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/interviews', interviewRoutes);
+app.use('/api/v1/interview-pipelines', interviewPipelineRoutes);
+app.use('/api/v1/interview-rounds', interviewRoundRoutes);
+app.use('/api/v1/interview-feedback', interviewFeedbackRoutes);
+app.use('/api/v1/interview-participants', interviewParticipantRoutes);
+app.use('/api/v1/interview-groups', interviewGroupRoutes);
+app.use('/api/v1/interview-availability', interviewAvailabilityRoutes);
+app.use('/api/v1/interview-scheduling', interviewSchedulingRoutes);
+app.use('/api/v1/interview-analytics', interviewAnalyticsRoutes);
+app.use('/api/v1/interviewer', interviewerRoutes);
 app.use('/api/v1/interview-signal', interviewSignalRoutes);
 app.use('/api/v1/storage', storageProxyRoutes);
 
@@ -348,6 +372,13 @@ function registerBackgroundJobs() {
     registerEmailJobs();
     registerAnalyticsJobs();
     registerCascadeDeleteJobs();
+    registerInterviewReminderJobs();
+    registerInterviewNotificationJobs();
+    registerInterviewOutcomeOverdueJobs();
+    registerInterviewSessionJobs();
+    registerInterviewSchedulingBatchJobs();
+    registerInterviewAnalyticsSnapshotJobs();
+    registerInterviewRetentionJobs();
     registerCleanupJobs();
 }
 
@@ -376,6 +407,13 @@ if (env.NODE_ENV !== 'test') {
         await connectRedis();
         registerBackgroundJobs();
         startInterviewReminderScheduler();
+        startFeedbackDueScheduler();
+        startOutcomeOverdueScheduler();
+        startInterviewSessionScheduler();
+        if (env.INTERVIEW_ANALYTICS_ENABLED) {
+            startInterviewAnalyticsSnapshotScheduler();
+        }
+        startInterviewRetentionScheduler();
         startPeriodicJobScheduler();
 
         const server = app.listen(env.PORT, () => {
@@ -403,6 +441,8 @@ if (env.NODE_ENV !== 'test') {
             try {
                 await new Promise<void>((resolve) => server.close(() => resolve()));
                 stopInterviewReminderScheduler();
+                stopFeedbackDueScheduler();
+                stopOutcomeOverdueScheduler();
                 await jobQueue.close();
                 await disconnectRedis();
                 await closeSentry();

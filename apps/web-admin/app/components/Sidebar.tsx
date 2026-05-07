@@ -62,7 +62,7 @@ export function Sidebar({ sections }: { sections: SidebarSection[] }) {
                                                 key={link.to}
                                                 to={link.to}
                                                 end={link.to === '/dashboard'}
-                                                className={({ isActive }) => (
+                                                className={({ isActive }: { isActive: boolean }) => (
                                                     isActive ? 'sidebar-link-active' : 'sidebar-link'
                                                 )}
                                             >

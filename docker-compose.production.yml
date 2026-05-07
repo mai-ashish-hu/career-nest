@@ -1,3 +1,7 @@
+x-web-build: &web-build
+  context: .
+  dockerfile: apps/web/Dockerfile
+
 services:
   redis:
     image: redis:7-alpine
@@ -47,10 +51,9 @@ services:
       start_period: 10s
 
   web-admin:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+    build: *web-build
     image: careernest-web:latest
+    pull_policy: build
     container_name: careernest-admin
     env_file:
       - .env
@@ -75,7 +78,9 @@ services:
       start_period: 20s
 
   web-college:
+    build: *web-build
     image: careernest-web:latest
+    pull_policy: build
     container_name: careernest-college
     env_file:
       - .env
@@ -100,7 +105,9 @@ services:
       start_period: 20s
 
   web-student:
+    build: *web-build
     image: careernest-web:latest
+    pull_policy: build
     container_name: careernest-student
     env_file:
       - .env
@@ -125,7 +132,9 @@ services:
       start_period: 20s
 
   web-company:
+    build: *web-build
     image: careernest-web:latest
+    pull_policy: build
     container_name: careernest-company
     env_file:
       - .env

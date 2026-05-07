@@ -1,4 +1,4 @@
-import { Queue, Worker, Job } from 'bullmq';
+import { Queue, Worker, Job, JobsOptions } from 'bullmq';
 import { env } from '../config/env';
 import logger from '../config/logger';
 import { isRedisAvailable } from '../config/redis';
@@ -120,15 +120,15 @@ const jobQueueImpl = {
      * Add a job to the queue.
      * Falls back to in-process execution if Redis is unavailable.
      */
-    async add(jobName: string, data: unknown): Promise<void> {
+    async add(jobName: string, data: unknown, options?: JobsOptions): Promise<void> {
         const queue = getOrCreateQueue(jobName);
 
         if (queue) {
             try {
-                await queue.add(jobName, data);
+                await queue.add(jobName, data, options);
                 return;
             } catch (err) {
-                logger.error({ err, jobName }, 'Failed to enqueue via BullMQ; falling back to memory');
+                logger.error({ err, jobName, options }, 'Failed to enqueue via BullMQ; falling back to memory');
             }
         }
 

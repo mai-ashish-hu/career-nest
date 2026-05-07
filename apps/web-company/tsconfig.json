@@ -41,7 +41,6 @@
     },
     "include": [
         "app/**/*",
-        "env.d.ts",
-        "vite.config.ts"
+        "env.d.ts"
     ]
 }

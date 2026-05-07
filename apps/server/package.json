@@ -5,6 +5,8 @@
     "scripts": {
         "dev": "npm run build --workspace=@careernest/shared && tsx watch src/index.ts",
         "build": "npm run build --workspace=@careernest/shared && tsc",
+        "interviews:backfill": "npm run build --workspace=@careernest/shared && tsx src/scripts/interview-backfill.ts",
+        "interviews:setup-schema": "npm run build --workspace=@careernest/shared && tsx src/scripts/setup-interview-schema.ts",
         "start": "node --enable-source-maps dist/apps/server/src/index.js",
         "type-check": "tsc --noEmit",
         "lint": "eslint src/",

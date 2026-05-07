@@ -118,7 +118,7 @@ export function Sidebar({
                                 key={link.to}
                                 to={link.to}
                                 onClick={onClose}
-                                className={({ isActive }) =>
+                                className={({ isActive }: { isActive: boolean }) =>
                                     isActive ? 'sidebar-link-active' : 'sidebar-link'
                                 }
                             >

@@ -1,4 +1,5 @@
 import { ApplicationStage } from '../constants/stages';
+import { InterviewFeedbackStatusValue, InterviewSessionMode, InterviewType, RecordingConsentStatus } from './interview.types';
 
 export interface Application {
     $id: string;
@@ -144,6 +145,31 @@ export interface Interview {
     status: InterviewStatus;
     feedback?: string;
     result: InterviewResult;
+    pipelineId?: string;
+    roundId?: string;
+    roundSequence?: number;
+    roundName?: string;
+    groupId?: string;
+    groupMemberId?: string;
+    sessionMode?: InterviewSessionMode;
+    interviewType?: InterviewType;
+    timezone?: string;
+    scheduledEndAt?: string;
+    actualStartedAt?: string;
+    actualEndedAt?: string;
+    hostUserId?: string;
+    participantSummaryJson?: string;
+    feedbackStatus?: InterviewFeedbackStatusValue;
+    recordingConsentStatus?: RecordingConsentStatus;
+    recordingAssetId?: string;
+    rescheduleCount?: number;
+    rescheduleHistoryJson?: string;
+    cancelReason?: string;
+    cancelledBy?: string;
+    cancelledAt?: string;
+    isLegacy?: boolean;
+    activeScheduleKey?: string;
+    version?: number;
     $createdAt: string;
     $updatedAt: string;
 }

@@ -559,7 +559,7 @@ function InterviewModal({
         <Modal isOpen={true} onClose={onClose} title="Schedule Interview" size="md">
             <fetcher.Form
                 method="post"
-                onSubmit={(e) => {
+                onSubmit={() => {
                     // Allow native submit but also call onSubmit to close modal
                     setTimeout(onClose, 300);
                 }}
